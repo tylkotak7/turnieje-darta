@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Turnieje darta koło Wągrowca</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: pubowa, sportowa, konkretna — jak tablica ogłoszeń w klubie darta
+   IDEA: tarcza do darta jest mapą — środek (bull) to Wągrowiec, pierścienie to kilometry
+   PICTURE: duża tarcza SVG z miastami jako lotkami, zasięg zaznaczony podwójnym pierścieniem
+   COLOUR and TYPE: czerń tarczy, kremowy sizal, czerwień i zieleń pól; Barlow Condensed + Barlow
+   LAYOUT: tarcza i suwak u góry, potem terminy z wielkimi datami, cykle wg dni, formularz */
+:root{color-scheme:light dark;--bg:light-dark(#f3ead2,#101010);--card:light-dark(#fffaf0,#1b1b1b);--ink:light-dark(#141414,#f1e6c8);--mute:light-dark(#5d574a,#a89f8a);--line:light-dark(#d9cdae,#2e2e2e);--red:#d4202c;--green:#1f7a4a;--board:#151515;--sisal:#efe2bf}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0;text-wrap:balance}
+.band{padding:clamp(22px,4vw,56px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+button,input,select,textarea{font:inherit;font-size:16px}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hero{background:var(--board);color:var(--sisal)}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:center}
+.hero h1{font-size:clamp(34px,6vw,52px)}
+.hero h1 em{font-style:normal;color:#ff4a52}
+.lead{color:#cfc3a3;max-width:46ch;margin:12px 0 22px}
+.ctl{display:grid;gap:16px}
+.ctl label{font-weight:600;display:flex;justify-content:space-between;gap:12px}
+.ctl output{font:700 30px/1 "Barlow Condensed",sans-serif;color:#ff4a52;white-space:nowrap}
+input[type=range]{width:100%;accent-color:var(--red);height:44px}
+.seg{display:flex;flex-wrap:wrap;gap:8px}
+.seg button{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid #4a4a4a;background:transparent;color:var(--sisal);font-weight:600}
+.seg button[aria-pressed=true]{background:var(--green);border-color:var(--green);color:#fff}
+.stat{display:flex;gap:24px;flex-wrap:wrap;margin-top:6px}
+.stat b{display:block;font:700 40px/1 "Barlow Condensed",sans-serif;color:var(--sisal)}
+.stat span{color:#a89f8a;font-size:14px}
+.fig{position:relative;aspect-ratio:1;width:100%;max-width:560px;justify-self:center}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.fig text{font-family:"Barlow Condensed",sans-serif}
+.city{cursor:pointer}
+@media(max-width:760px){.hero .wrap{grid-template-columns:minmax(0,1fr)}.fig{order:-1;max-width:420px}}
+</style>
+<header class="band hero">
+  <div class="wrap">
+    <div>
+      <h1>Turnieje darta w&nbsp;zasięgu <em id="rTitle">120 km</em> od Wągrowca</h1>
+      <p class="lead">Terminy i stałe cykle z Poznania, Gniezna, Żnina, Bydgoszczy, Inowrocławia i Torunia. Dotknij miasta na tarczy, żeby zobaczyć tylko jego turnieje.</p>
+      <div class="ctl">
+        <label for="rad">Promień od Wągrowca <output id="rOut">120 km</output></label>
+        <input id="rad" type="range" min="20" max="150" step="5" value="120">
+        <div class="seg" id="typ" role="group" aria-label="Rodzaj gry">
+          <button data-v="all" aria-pressed="true">Wszystkie</button>
+          <button data-v="steel" aria-pressed="false">Steel</button>
+          <button data-v="soft" aria-pressed="false">Soft</button>
+        </div>
+        <div class="stat"><div><b id="sDated">0</b><span>terminów z datą</span></div><div><b id="sCyc">0</b><span>stałych cykli</span></div><div><b id="sCity">0</b><span>miast</span></div></div>
+      </div>
+    </div>
+    <div class="fig"><svg id="board" viewBox="-300 -300 600 600" role="img" aria-label="Tarcza-mapa: Wągrowiec w środku, pierścienie co 30 km"></svg></div>
+  </div>
+</header>
+
+<style>
+.sec h2{font-size:clamp(28px,4vw,40px);margin-bottom:6px}
+.sub{color:var(--mute);margin:0 0 18px}
+.chip{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0 6px 0 14px;border-radius:999px;background:var(--ink);color:var(--bg);font-weight:600;margin-bottom:16px}
+.chip button{min-height:30px;min-width:30px;border-radius:999px;border:0;background:var(--red);color:#fff}
+.ev{display:grid;grid-template-columns:5.4em minmax(0,1fr);gap:16px;padding:18px 0;border-top:1px solid var(--line)}
+.d{font-family:"Barlow Condensed",sans-serif;line-height:.95;white-space:nowrap}
+.d b{display:block;font-size:44px;color:var(--red)}.d span{font-size:18px;font-weight:600;color:var(--mute)}
+.ev h3{font-size:24px}
+.meta{display:flex;flex-wrap:wrap;gap:6px 16px;color:var(--mute);margin:6px 0}
+.meta span{white-space:nowrap}
+.tag{display:inline-block;font-size:13px;font-weight:600;padding:2px 9px;border-radius:999px;color:#fff;background:var(--green);margin-right:6px}
+.tag.soft{background:#2f5fa8}.tag.warn{background:#b86b00}.tag.mine{background:var(--red)}
+.ev p{margin:6px 0 0;max-width:70ch}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+.acts a,.acts button{min-height:44px;display:inline-flex;align-items:center;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);text-decoration:none;font-weight:600;font-size:15px}
+.empty{padding:22px;border:1px dashed var(--line);border-radius:14px;color:var(--mute)}
+</style>
+<main>
+<section class="band sec" id="terminy">
+  <div class="wrap">
+    <h2>Najbliższe terminy</h2>
+    <p class="sub">Turnieje z potwierdzoną datą, od najbliższego. Zapisy zwykle u organizatora, warto napisać dzień wcześniej.</p>
+    <div id="cf"></div>
+    <div id="dated"></div>
+  </div>
+</section>
+
+<style>
+.days{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:16px}
+.day{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+.day h3{font-size:26px;display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.day h3 small{font:600 15px Barlow,sans-serif;color:var(--mute);white-space:nowrap}
+.cy{padding:12px 0;border-top:1px solid var(--line)}.cy:first-of-type{border-top:0}
+.cy b{font-size:17px}.cy .meta{font-size:15px;margin:4px 0}
+.cy a{color:var(--ink);font-weight:600;font-size:15px}
+</style>
+<section class="band sec" id="cykle" style="background:var(--card)">
+  <div class="wrap">
+    <h2>Stałe cykle w tygodniu</h2>
+    <p class="sub">Kluby i ligi, które grają regularnie w te same dni. Dokładny termin i godzinę potwierdź u organizatora, bo w okresie świąt bywają przerwy.</p>
+    <div class="days" id="cyc"></div>
+  </div>
+</section>
+
+<style>
+form{display:grid;gap:14px;max-width:640px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:14px}
+form label{display:grid;gap:4px;font-weight:600;font-size:15px}
+form input,form select,form textarea{min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:400}
+.go{min-height:48px;border:0;border-radius:12px;background:var(--red);color:#fff;font-weight:700;font-size:17px}
+.note{font-size:14px;color:var(--mute)}
+</style>
+<section class="band sec" id="dodaj">
+  <div class="wrap">
+    <h2>Dodaj turniej, o którym wiesz</h2>
+    <p class="sub">Np. z grupy na Facebooku albo z plakatu w pubie. Wpis zapisuje się tylko w tej przeglądarce i pokaże się w terminach z czerwoną etykietą „Mój wpis”.</p>
+    <form id="f">
+      <label>Nazwa turnieju<input name="n" required maxlength="80" placeholder="np. Turniej mikołajkowy 501"></label>
+      <div class="row">
+        <label>Data<input name="d" type="date" required></label>
+        <label>Godzina<input name="t" type="time" value="19:00"></label>
+        <label>Rodzaj<select name="k"><option value="steel">Steel</option><option value="soft">Soft</option></select></label>
+      </div>
+      <div class="row">
+        <label>Miasto<select name="c" id="cSel"></select></label>
+        <label>Lokal i adres<input name="p" maxlength="80" placeholder="np. Garaż 147, Słowackiego"></label>
+        <label>Wpisowe<input name="w" maxlength="20" placeholder="np. 20 zł"></label>
+      </div>
+      <button class="go" type="submit">Dodaj do listy</button>
+      <p class="note" id="fMsg"></p>
+    </form>
+  </div>
+</section>
+</main>
+
+<style>
+footer{background:var(--board);color:#cfc3a3;font-size:15px}
+footer h2{color:var(--sisal);font-size:28px;margin-bottom:10px}
+footer ul{padding-left:18px;margin:8px 0}footer a{color:var(--sisal)}
+</style>
+<footer class="band">
+  <div class="wrap">
+    <h2>Skąd są dane</h2>
+    <p>Zebrane 7 grudnia 2026 z publicznych stron, bez Facebooka. Wiele lokalnych turniejów ogłaszanych jest tylko na FB, więc lista nie jest pełna — dopisuj je formularzem.</p>
+    <ul>
+      <li><a href="https://laczynasdart.pl/turnieje/">Łączy Nas Dart — ogólnopolski kalendarz turniejów</a></li>
+      <li><a href="https://www.dart.org.pl/dartnew/news.php">Dart Polska / Kujawsko-Pomorska Liga Darta — Bydgoszcz, Toruń, Inowrocław, Żnin</a></li>
+      <li><a href="https://dartiverse.com/tournaments">Dartiverse — turnieje w Toruniu</a></li>
+      <li><a href="https://dartbook.pl/">DartBook — turnieje i liga w Poznaniu</a></li>
+      <li><a href="https://www.dartspolska.pl/en/turniej-reprezentantow/poznan-darts-club">Darts Polska — profil Poznań Darts Club</a></li>
+    </ul>
+    <p>Odległości liczone w linii prostej od centrum Wągrowca. Pozycje lokali bez znanego adresu są przybliżone do centrum miasta.</p>
+  </div>
+</footer>
+
+<script>
+{
+const HOME={lat:52.8077,lon:17.1992};
+const C={
+ "Wągrowiec":{lat:52.806,lon:17.196},
+ "Poznań":{lat:52.4064,lon:16.9252},
+ "Gniezno":{lat:52.5348,lon:17.5826},
+ "Żnin":{lat:52.8497,lon:17.7186},
+ "Bydgoszcz":{lat:53.1235,lon:18.0084},
+ "Inowrocław":{lat:52.7978,lon:18.261},
+ "Toruń":{lat:53.0138,lon:18.5984}
+};
+const LDN="https://laczynasdart.pl/event-organizer/poznan-darts-club/",DP="https://www.dart.org.pl/dartnew/news.php",DI="https://dartiverse.com/tournaments",DB="https://dartbook.pl/";
+const DATED=[
+ {n:"Rankingowy piątek",d:"2026-12-11",t:"19:00",c:"Poznań",p:"Poznań Darts Club, ul. Kopanina 28/32 (wejście D)",k:"steel",w:"30 zł",info:"Główny cykl klubu z rankingiem kwartalnym. Zapisy SMS-em lub na WhatsAppie u organizatora.",src:LDN},
+ {n:"Rankingowy piątek — ostatni w tym roku",d:"2026-12-18",t:"19:00",c:"Poznań",p:"Poznań Darts Club, ul. Kopanina 28/32 (wejście D)",k:"steel",w:"30 zł",info:"Ostatni termin cyklu przed przerwą świąteczną.",src:LDN},
+ {n:"Turniej OPEN Steel Bydgoszcz",d:"2026-12-15",t:"19:00",c:"Bydgoszcz",p:"Pub z rotacji cyklu (ostatnio London Pub, Botanic, Irish Pub)",k:"steel",w:"",info:"Cykl gra co dwa tygodnie we wtorki, ostatnio 1 grudnia. Ta data to szacunek z rytmu cyklu, lokal sprawdź w kalendarzu Dart Polska.",src:"https://dart.org.pl/dartnew/viewpage.php?page_id=162",est:1},
+ {n:"Turniej Świąteczny — losowane pary",d:"",t:"19:00",c:"Bydgoszcz",p:"Klub Bosko, ul. Stary Rynek 20",k:"soft",w:"20 zł",info:"701, do 2 wygranych legów, double KO, 8 tarcz. Pula nagród 1000 zł. Ogłoszenie z 3 grudnia — dzień podany na stronie Dart Polska.",src:DP,est:1},
+ {n:"Finał cyklu jesienno-zimowego",d:"",t:"19:30",c:"Żnin",p:"Pub Fajrant, ul. Lewandowskiego 2",k:"steel",w:"20 zł",info:"501, do 2 wygranych legów, double KO. Ostatni turniej cyklu był 5 grudnia, termin finału ma być podany.",src:DP,est:1}
+];
+const CYC=[
+ {n:"Premier League (sezon IX)",dow:1,t:"19:00",c:"Toruń",p:"Przepompownia, ul. Mostowa 9",k:"soft",info:"Ligowe turnieje w kilku dywizjach, ostatnio co tydzień.",src:DI},
+ {n:"Wtorkowe Granie",dow:2,t:"",c:"Poznań",p:"Poznań Darts Club, ul. Kopanina 28/32",k:"steel",info:"Miesięczny cykl rankingowy.",src:"https://www.dartspolska.pl/en/turniej-reprezentantow/poznan-darts-club"},
+ {n:"Turnieje we wtorki",dow:2,t:"",c:"Poznań",p:"Agawa Club",k:"soft",info:"Wyniki publikowane co tydzień na DartBook (ostatnio 1 grudnia).",src:DB},
+ {n:"OPEN Steel Bydgoszcz",dow:2,t:"19:00",c:"Bydgoszcz",p:"Puby rotacyjnie",k:"steel",info:"Co dwa tygodnie, 16 turniejów w sezonie.",src:"https://dart.org.pl/dartnew/viewpage.php?page_id=162"},
+ {n:"Grand Prix Przepompownia Steel",dow:2,t:"19:00",c:"Toruń",p:"Przepompownia, ul. Mostowa 9",k:"steel",info:"Cykl 10 turniejów.",src:DI},
+ {n:"Turniej Wtorkowy Toruń",dow:2,t:"19:00",c:"Toruń",p:"Puby w Toruniu",k:"soft",info:"Ranking wtorkowy Kujawsko-Pomorskiej Ligi Darta.",src:DP},
+ {n:"Turniej Środowy Bydgoszcz",dow:3,t:"19:00",c:"Bydgoszcz",p:"Puby rotacyjnie, m.in. Browar Pub, ul. Długa 9",k:"soft",info:"Ranking środowy, ok. 16 turniejów w sezonie.",src:"https://dart.org.pl/dartnew/viewpage.php?page_id=158"},
+ {n:"Rankingowe Piątki",dow:5,t:"19:00",c:"Poznań",p:"Poznań Darts Club, ul. Kopanina 28/32",k:"steel",info:"Wpisowe 30 zł, ranking kwartalny.",src:LDN},
+ {n:"Turnieje w piątki",dow:5,t:"",c:"Poznań",p:"Hattrick Pub",k:"soft",info:"Wyniki na DartBook, ostatnio 27 listopada.",src:DB},
+ {n:"Gnieźnieńska Drużynowa Liga Darta",dow:5,t:"19:00",c:"Gniezno",p:"Lokale drużyn",k:"soft",info:"Liga drużynowa, dobra opcja dla ekipy z Wągrowca.",src:"https://laczynasdart.pl/event-organizer/gnieznienska-druzynowa-liga-darta/"},
+ {n:"DART:START i turnieje sobotnie",dow:6,t:"",c:"Poznań",p:"Poznań Darts Club, ul. Kopanina 28/32",k:"steel",info:"Turnieje dla początkujących, juniorów i kobiet.",src:"https://www.dartspolska.pl/en/turniej-reprezentantow/poznan-darts-club"},
+ {n:"Toruń Soft Open",dow:6,t:"18:00",c:"Toruń",p:"Klub Piwnica Dart",k:"soft",info:"Cykl 12 turniejów, mniej więcej co 3 tygodnie.",src:DI},
+ {n:"Cykl jesienno-zimowy",dow:6,t:"19:30",c:"Żnin",p:"Pub Fajrant, ul. Lewandowskiego 2",k:"steel",info:"Soboty co 2–3 tygodnie, wpisowe 20 zł.",src:DP},
+ {n:"OPEN Inowrocław",dow:-1,t:"",c:"Inowrocław",p:"Puby w Inowrocławiu",k:"soft",info:"Ranking OPEN w ramach Kujawsko-Pomorskiej Ligi Darta.",src:DP},
+ {n:"Zakon Dartersów Wągrowiec",dow:-1,t:"",c:"Wągrowiec",p:"Garaż 147, ul. Słowackiego",k:"steel",info:"Twój lokalny klub, organizator Mistrzostw Wągrowca. Terminy ogłasza na swoim profilu na Facebooku.",src:"https://www.wagrowiec.eu/pl/aktualnosci/wielkie-emocje-w-garazu-147.-druga-edycja-mistrzostw-wagrowca-w-darcie-wylonila-triumfatorow"}
+];
+const DN=["niedziela","poniedziałek","wtorek","środa","czwartek","piątek","sobota"],DS=["nd","pn","wt","śr","cz","pt","sb"],MS=["sty","lut","mar","kwi","maj","cze","lip","sie","wrz","paź","lis","gru"];
+const km=(a,b)=>{const R=6371,r=Math.PI/180,dl=(b.lat-a.lat)*r,dn=(b.lon-a.lon)*r;const h=Math.sin(dl/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const today=(()=>{const n=new Date();return new Date(n.getFullYear(),n.getMonth(),n.getDate())})();
+const pd=s=>{const[y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d)};
+const DIST={};for(const c in C)DIST[c]=Math.round(km(HOME,C[c]));
+let mine=[];try{mine=JSON.parse(localStorage.getItem("dartsMine")||"[]")}catch(e){mine=[]}
+let st={r:120,k:"all",city:null};
+try{Object.assign(st,JSON.parse(localStorage.getItem("dartsSt")||"{}"));st.city=null}catch(e){}
+const save=()=>{try{localStorage.setItem("dartsSt",JSON.stringify({r:st.r,k:st.k}))}catch(e){}};
+const ok=e=>DIST[e.c]<=st.r&&(st.k==="all"||e.k===st.k)&&(!st.city||e.c===st.city);
+const svg=document.getElementById("board");
+const S=270/150;
+function drawBoard(){
+  const segs=[];for(let i=0;i<20;i++){const a0=(i*18-9-90)*Math.PI/180,a1=a0+18*Math.PI/180,R=270;
+    segs.push(`<path d="M0 0L${(R*Math.cos(a0)).toFixed(1)} ${(R*Math.sin(a0)).toFixed(1)}A${R} ${R} 0 0 1 ${(R*Math.cos(a1)).toFixed(1)} ${(R*Math.sin(a1)).toFixed(1)}Z" fill="${i%2?"#efe2bf":"#1d1d1d"}" opacity="${i%2?.12:.9}"/>`)}
+  const rings=[30,60,90,120,150].map(k=>`<circle r="${k*S}" fill="none" stroke="#5a5446" stroke-width="1" stroke-dasharray="3 5"/><text x="4" y="${-k*S+14}" fill="#8f866f" font-size="13">${k} km</text>`).join("");
+  const rr=st.r*S;
+  const zone=`<circle r="${rr}" fill="none" stroke="#d4202c" stroke-width="10" opacity=".9"/><circle r="${rr-10}" fill="none" stroke="#1f7a4a" stroke-width="10" opacity=".85"/>`;
+  const all=[...DATED,...CYC,...mine];
+  const cities=Object.keys(C).filter(c=>c!=="Wągrowiec").map(c=>{
+    const x=(C[c].lon-HOME.lon)*Math.cos(HOME.lat*Math.PI/180)*111.32*S,y=-(C[c].lat-HOME.lat)*110.57*S;
+    const n=all.filter(e=>e.c===c&&(st.k==="all"||e.k===st.k)).length,inR=DIST[c]<=st.r,sel=st.city===c;
+    const lx=x>150?-10:10,anc=x>150?"end":"start";
+    return `<g class="city" data-c="${c}" tabindex="0" role="button" aria-label="${c}, ${DIST[c]} km, ${n} wpisów" opacity="${inR?1:.35}">
+      <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="22" fill="transparent"/>
+      <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${sel?11:8}" fill="${sel?"#ff4a52":"#efe2bf"}" stroke="#151515" stroke-width="3"/>
+      <text x="${(x+lx).toFixed(1)}" y="${(y-12).toFixed(1)}" text-anchor="${anc}" fill="#efe2bf" font-size="19" font-weight="700">${c}</text>
+      <text x="${(x+lx).toFixed(1)}" y="${(y+24).toFixed(1)}" text-anchor="${anc}" fill="#a89f8a" font-size="14">${DIST[c]} km · ${n}</text></g>`}).join("");
+  svg.innerHTML=`<circle r="290" fill="#0c0c0c"/>${segs.join("")}${rings}${zone}
+    <circle r="16" fill="#1f7a4a"/><circle r="7" fill="#d4202c"/>
+    <g class="city" data-c="Wągrowiec" tabindex="0" role="button" aria-label="Wągrowiec"><text y="38" text-anchor="middle" fill="#fff" font-size="20" font-weight="700">Wągrowiec</text></g>${cities}`;
+}
+svg.addEventListener("click",e=>{const g=e.target.closest(".city");if(!g)return;const c=g.dataset.c;st.city=st.city===c?null:c;render();document.getElementById("terminy").scrollIntoView({behavior:"smooth"})});
+svg.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){const g=e.target.closest(".city");if(g){e.preventDefault();g.dispatchEvent(new MouseEvent("click",{bubbles:true}))}}});
+const tag=e=>`<span class="tag ${e.k==="soft"?"soft":""}">${e.k==="soft"?"Soft":"Steel"}</span>`;
+function copyTxt(e,btn){const s=`${e.n} — ${e.d?pd(e.d).toLocaleDateString("pl-PL",{weekday:"long",day:"numeric",month:"long"}):"termin do potwierdzenia"}${e.t?", "+e.t:""}\n${e.c}, ${e.p||""}${e.w?"\nWpisowe: "+e.w:""}${e.src?"\n"+e.src:""}`;
+  navigator.clipboard.writeText(s).then(()=>{btn.textContent="Skopiowano"},()=>{btn.textContent="Nie udało się skopiować"})}
+let shown=[];
+function render(){
+  document.getElementById("rOut").textContent=st.r+" km";document.getElementById("rTitle").textContent=st.r+" km";
+  document.getElementById("rad").value=st.r;
+  for(const b of document.querySelectorAll("#typ button"))b.setAttribute("aria-pressed",b.dataset.v===st.k);
+  drawBoard();
+  document.getElementById("cf").innerHTML=st.city?`<span class="chip">Tylko: ${esc(st.city)} <button type="button" id="clr" aria-label="Pokaż wszystkie miasta">✕</button></span>`:"";
+  const cl=document.getElementById("clr");if(cl)cl.onclick=()=>{st.city=null;render()};
+  shown=[...DATED,...mine.map(m=>({...m,mine:1}))].filter(e=>ok(e)&&(!e.d||pd(e.d)>=today))
+    .sort((a,b)=>(a.d?pd(a.d):9e15)-(b.d?pd(b.d):9e15));
+  document.getElementById("dated").innerHTML=shown.length?shown.map((e,i)=>{const dt=e.d?pd(e.d):null;const dd=dt?Math.round((dt-today)/864e5):null;
+    return `<article class="ev"><div class="d">${dt?`<b>${dt.getDate()}</b><span>${MS[dt.getMonth()]} · ${DS[dt.getDay()]}</span>`:`<b>?</b><span>termin</span>`}</div>
+    <div><h3>${esc(e.n)}</h3><div class="meta"><span>${esc(e.c)} · ${DIST[e.c]} km</span>${e.t?`<span>start ${esc(e.t)}</span>`:""}${e.w?`<span>wpisowe ${esc(e.w)}</span>`:""}${dd!==null?`<span>${dd===0?"dziś":dd===1?"jutro":"za "+dd+" dni"}</span>`:""}</div>
+    <div>${tag(e)}${e.mine?`<span class="tag mine">Mój wpis</span>`:""}${e.est?`<span class="tag warn">${e.d?"Data szacunkowa":"Data do potwierdzenia"}</span>`:""}</div>
+    ${e.p?`<p>${esc(e.p)}</p>`:""}${e.info?`<p class="note">${esc(e.info)}</p>`:""}
+    <div class="acts">${e.src?`<a href="${esc(e.src)}">Źródło</a>`:""}<button type="button" data-cp="${i}">Kopiuj info</button>${e.mine?`<button type="button" data-del="${esc(e.id)}">Usuń</button>`:""}</div></div></article>`}).join("")
+    :`<p class="empty">W tym promieniu nie ma turniejów z datą. Zwiększ promień albo sprawdź stałe cykle niżej.</p>`;
+  const cy=CYC.filter(ok);
+  const groups=[1,2,3,4,5,6,0,-1].map(dw=>({dw,items:cy.filter(e=>e.dow===dw)})).filter(g=>g.items.length);
+  document.getElementById("cyc").innerHTML=groups.length?groups.map(g=>{let nx="";if(g.dw>=0){const t=new Date(today);t.setDate(t.getDate()+((g.dw-t.getDay()+7)%7||7));nx=`najbliższy ${t.getDate()} ${MS[t.getMonth()]}`}
+    return `<div class="day"><h3>${g.dw>=0?DN[g.dw][0].toUpperCase()+DN[g.dw].slice(1):"Różne dni"}<small>${nx}</small></h3>${g.items.map(e=>`<div class="cy"><b>${esc(e.n)}</b><div class="meta"><span>${esc(e.c)} · ${DIST[e.c]} km</span>${e.t?`<span>${esc(e.t)}</span>`:""}</div><div>${tag(e)}</div><div class="note">${esc(e.p)}. ${esc(e.info)}</div><a href="${esc(e.src)}">Źródło</a></div>`).join("")}</div>`}).join("")
+    :`<p class="empty">Brak stałych cykli w tym promieniu.</p>`;
+  const dc=shown.filter(e=>e.d).length;document.getElementById("sDated").textContent=dc;document.getElementById("sCyc").textContent=cy.length;
+  document.getElementById("sCity").textContent=new Set([...shown,...cy].map(e=>e.c)).size;
+}
+document.getElementById("dated").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.cp!==undefined)copyTxt(shown[+b.dataset.cp],b);
+  if(b.dataset.del){mine=mine.filter(m=>m.id!==b.dataset.del);try{localStorage.setItem("dartsMine",JSON.stringify(mine))}catch(er){}render()}});
+document.getElementById("rad").addEventListener("input",e=>{st.r=+e.target.value;save();render()});
+document.getElementById("typ").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;st.k=b.dataset.v;save();render()});
+const cSel=document.getElementById("cSel");cSel.innerHTML=Object.keys(C).sort((a,b)=>DIST[a]-DIST[b]).map(c=>`<option>${c}</option>`).join("");
+document.getElementById("f").addEventListener("submit",e=>{e.preventDefault();const fd=new FormData(e.target);
+  const m={id:String(Date.now()),n:fd.get("n").trim(),d:fd.get("d"),t:fd.get("t"),k:fd.get("k"),c:fd.get("c"),p:fd.get("p").trim(),w:fd.get("w").trim(),info:""};
+  mine.push(m);let saved=true;try{localStorage.setItem("dartsMine",JSON.stringify(mine))}catch(er){saved=false}
+  document.getElementById("fMsg").textContent=saved?"Dodano. Turniej jest na liście terminów.":"Dodano na liście, ale ta przeglądarka nie zapamięta wpisu po zamknięciu.";
+  e.target.reset();st.city=null;render()});
+render();
+}
+</script>
+</body>
+</html>
